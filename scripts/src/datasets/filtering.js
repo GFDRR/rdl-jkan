@@ -9,27 +9,40 @@ const FILTER_TYPES = [
 ];
 
 const GEO_ORDER = ["global", "regional", "national", "sub-national"];
+const RISK_ORDER = ["hazard", "exposure", "vulnerability", "loss"];
+
+// The names of the filters, as the list of active filters shows them.
+export const FILTER_LABELS = {
+  risk_data_type: "Risk component",
+  hazard_type: "Hazard type",
+  geo_scale: "Geographical scale",
+  countries: "Country",
+  project: "Project",
+  catalog: "Catalog",
+  license: "License",
+};
+
+// The metadata gives no project or catalog for many datasets.
+const NOT_STATED = "Not stated";
+const titleOf = (item) => (item.title === "Unknown" ? NOT_STATED : item.title);
 
 // Filter options are fetched from the query function (counts reflect the
-// other active filters); this adds the `selected` flag and applies the same
-// per-type ordering the old client-side builders used.
+// other active filters); this adds the `selected` flag and orders them: the
+// selected ones first, then the most frequent, and "Not stated" last.
 function presentOptions(type, store) {
   const raw = store.filterOptions[type] ?? [];
   const withSelected = () =>
     raw.map((item) => ({
       ...item,
+      title: titleOf(item),
       selected: store.isFilterActive(type, item.slug),
     }));
 
   switch (type) {
-    case "catalog": {
-      // Selected options disappear from the list (they show in the active
-      // filters summary), except the "Unknown" placeholder.
-      const values = withSelected();
-      const unselected = values.filter((v) => !v.selected);
-      const unknown = values.filter((v) => v.selected && v.title === "Unknown");
-      return [...unknown, ...unselected];
-    }
+    case "risk_data_type":
+      return withSelected().sort(
+        (a, b) => RISK_ORDER.indexOf(a.slug) - RISK_ORDER.indexOf(b.slug),
+      );
     case "geo_scale": {
       const values = withSelected();
       const sortByGeo = (arr) =>
@@ -46,20 +59,19 @@ function presentOptions(type, store) {
         ...sortByGeo(values.filter((v) => !v.selected)),
       ];
     }
-    case "risk_data_type":
-      return withSelected();
     default: {
-      const values = withSelected();
-      const byTitle = (a, b) => a.title.localeCompare(b.title);
-      return [
-        ...values.filter((v) => v.selected).sort(byTitle),
-        ...values.filter((v) => !v.selected).sort(byTitle),
-      ];
+      const rank = (item) => (item.selected ? 0 : item.title === NOT_STATED ? 2 : 1);
+      return withSelected().sort(
+        (a, b) =>
+          rank(a) - rank(b) ||
+          b.count - a.count ||
+          a.title.localeCompare(b.title),
+      );
     }
   }
 }
 
-export { FILTER_TYPES };
+export { FILTER_TYPES, presentOptions };
 
 export default {
   filters: Object.fromEntries(FILTER_TYPES.map((type) => [type, []])),
@@ -97,25 +109,30 @@ export default {
     return this.activeFilterCount > 0;
   },
 
-  getFilterOptionsCatalog() {
-    return presentOptions("catalog", this);
+  // The active filters, each with its name and the title of its value.
+  get activeFilterList() {
+    return Object.keys(FILTER_LABELS).flatMap((type) =>
+      this.filters[type].map((slug) => {
+        const item = this.filterOptions[type]?.find((option) => option.slug === slug);
+        return {
+          type,
+          slug,
+          label: FILTER_LABELS[type],
+          title: item ? titleOf(item) : slug,
+        };
+      }),
+    );
   },
-  getFilterOptionsCountries() {
-    return presentOptions("countries", this);
+
+  // The title of a hazard type, e.g. "Strong wind" for strong_wind.
+  hazardTitle(slug) {
+    const item = this.filterOptions.hazard_type?.find((option) => option.slug === slug);
+    if (item) return item.title;
+    const words = String(slug).replace(/[_-]+/g, " ");
+    return words.charAt(0).toUpperCase() + words.slice(1);
   },
-  getFilterOptionsGeoScale() {
-    return presentOptions("geo_scale", this);
-  },
-  getFilterOptionsHazardType() {
-    return presentOptions("hazard_type", this);
-  },
-  getFilterOptionsLicense() {
-    return presentOptions("license", this);
-  },
-  getFilterOptionsProject() {
-    return presentOptions("project", this);
-  },
-  getFilterOptionsRiskDataType() {
-    return presentOptions("risk_data_type", this);
+
+  getFilterOptions(type) {
+    return presentOptions(type, this);
   },
 };

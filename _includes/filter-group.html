@@ -1,0 +1,94 @@
+{% comment %}
+  One group of filters of the list of datasets.
+  Parameters: type (a filter type of scripts/src/datasets/filtering.js), title,
+  open (shown open at first), search (with a box to find a value), note.
+  The first values are listed, "Show all" lists the others.
+{% endcomment %}
+<details
+  class="filter"
+  {% if include.open %}open{% endif %}
+  x-data="{
+    type: '{{ include.type }}',
+    all: false,
+    find: '',
+    normalize(text) {
+      return String(text).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    },
+    // Every typed word must appear in the name (ignoring accents and word
+    // order), or the whole input must be the code of the value.
+    get options() {
+      const options = $store.datasets.getFilterOptions(this.type);
+      const query = this.normalize(this.find).trim();
+      if (!query) return options;
+      const words = query.match(/[a-z0-9]+/g) ?? [];
+      return options.filter((item) => {
+        const title = this.normalize(item.title);
+        return (
+          (words.length > 0 && words.every((word) => title.includes(word))) ||
+          item.slug.toLowerCase() === query
+        );
+      });
+    },
+    get shown() {
+      return this.all || this.find.trim() ? this.options : this.options.slice(0, 5);
+    },
+    get selected() {
+      return $store.datasets.filters[this.type].length;
+    },
+    // Enter picks the value once the search is down to one.
+    pickSingleMatch() {
+      const options = this.options;
+      if (!this.find.trim() || options.length !== 1) return;
+      if (!options[0].selected) $store.datasets.toggleFilter(this.type, options[0].slug);
+      this.find = '';
+    },
+  }"
+  x-effect="if (selected) $el.open = true"
+>
+  <summary>
+    <span>{{ include.title }}</span>
+    <span class="filter-on" x-cloak x-show="selected" x-text="selected"></span>
+  </summary>
+  {% if include.note %}<p class="filter-note">{{ include.note }}</p>{% endif %}
+  {% if include.search %}
+  <input
+    x-model="find"
+    @keydown.enter.prevent="pickSingleMatch()"
+    @keydown.escape.prevent="find = ''"
+    type="search"
+    class="filter-search"
+    placeholder="Find a {{ include.title | downcase }}"
+    aria-label="Find a {{ include.title | downcase }}"
+    autocomplete="off"
+  />
+  {% endif %}
+  <ul class="filter-options">
+    <template x-for="item in shown" :key="item.slug">
+      <li :class="{ zero: !item.count && !item.selected }">
+        <label>
+          <input
+            type="checkbox"
+            :checked="item.selected"
+            @change="$store.datasets.toggleFilter(type, item.slug)"
+          />
+          <span class="filter-title">
+            <span x-show="item.emoji" class="country-flag" x-text="item.emoji"></span>
+            <span x-text="item.title"></span>
+          </span>
+          <span class="filter-count" x-text="item.count.toLocaleString('en')"></span>
+        </label>
+      </li>
+    </template>
+  </ul>
+  <p x-cloak x-show="find.trim() && options.length === 0" class="filter-empty" role="status">
+    None found
+  </p>
+  <button
+    type="button"
+    class="filter-all"
+    x-cloak
+    x-show="!find.trim() && options.length > 5"
+    @click="all = !all"
+    x-text="all ? 'Show fewer' : `Show all ${options.length}`"
+  ></button>
+</details>

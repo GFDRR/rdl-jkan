@@ -50,6 +50,10 @@ test("the list only has what the cards show", { skip }, async () => {
     assert.ok(row.title && row.slug && row.risk_data_type.length, row.id);
     assert.equal(row.frontmatter, undefined);
     assert.equal(row.resources, undefined);
+    assert.equal(row.hazard_type, undefined);
+    assert.ok(Array.isArray(row.hazard_types), row.id);
+    assert.ok(Number.isInteger(row.files), row.id);
+    assert.ok(row.years === null || /^\d{4}(–\d{4})?$/.test(row.years), row.years);
   }
 });
 
