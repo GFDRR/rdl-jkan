@@ -295,7 +295,7 @@ test("summaries name a few values and count the rest", () => {
   assert.equal(few(["a", "b", "c", "d"], 2), "a, b and 2 more");
 });
 
-test("long sections open as a summary, short ones and the files in full", () => {
+test("sections with details open as a summary, empty ones and the files in full", () => {
   const losses = (count) =>
     Array.from({ length: count }, (_, i) => ({
       id: `loss_${i}`,
@@ -306,7 +306,8 @@ test("long sections open as a summary, short ones and the files in full", () => 
   const files = Array.from({ length: 40 }, (_, i) => ({ id: `f${i}`, title: `File ${i}` }));
   const section = (dataset, id) => buildPage(dataset).sections.find((s) => s.id === id);
 
-  const long = { ...BARE, loss: { losses: losses(SUMMARY_FROM) }, resources: files };
+  assert.equal(SUMMARY_FROM, 1);
+  const long = { ...BARE, loss: { losses: losses(9) }, resources: files };
   const digest = section(long, "loss").digest;
   assert.deepEqual(
     digest.rows.map(({ label }) => label),
@@ -314,6 +315,6 @@ test("long sections open as a summary, short ones and the files in full", () => 
   );
   assert.equal(section(long, "files").digest, null);
 
-  const short = { ...BARE, loss: { losses: losses(SUMMARY_FROM - 1) } };
-  assert.equal(section(short, "loss").digest, null);
+  const empty = { ...BARE, loss: { losses: [] } };
+  assert.equal(section(empty, "loss").digest, null);
 });

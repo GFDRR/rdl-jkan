@@ -579,10 +579,10 @@ export function aboutRows(dataset) {
 
 // --- Summaries
 
-// Sections with at least this many entries open as a summary, which the reader
-// can expand: the full lists of some datasets run to hundreds of entries. The
-// files are always listed: they are what most readers come for.
-export const SUMMARY_FROM = 9;
+// Every section with entries opens as a summary, which the reader can expand:
+// one Summary / All details setting then changes the whole page. The files are
+// always listed: they are what most readers come for.
+export const SUMMARY_FROM = 1;
 // Entries named in a summary.
 const NAMED = 5;
 
