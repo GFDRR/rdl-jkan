@@ -1,6 +1,6 @@
 export default {
   currentPage: 1,
-  itemsPerPage: 10,
+  itemsPerPage: 25,
 
   get totalPages() {
     return Math.ceil(this.totalCount / this.itemsPerPage);

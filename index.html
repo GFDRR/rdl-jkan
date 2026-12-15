@@ -6,524 +6,219 @@ layout: default
 <!-- Written by scripts/initial-data.mjs -->
 <script type="application/json" id="initial-data">{{ site.data.initial | jsonify | replace: "</", "<\/" }}</script>
 {% endif %}
-<div x-data x-init="$store.datasets.loadDatasets()">
-  <div class="modern-hero">
-    <div class="hero-background-image"></div>
-    <div class="hero-content">
-      <h1>Discover Risk Datasets</h1>
-      <p>
-        Browse standardized disaster risk data including hazard, exposure,
-        vulnerability, and loss datasets from around the world
-      </p>
-      <div class="modern-search">
-        <input
-          x-model="$store.datasets.query"
-          type="text"
-          placeholder="Search datasets by keyword, location, or hazard type..."
-          class="form-control"
-        />
-      </div>
+<link rel="stylesheet" href="{{ site.baseurl }}/css/index.css">
+<div class="ix" x-data="{ filtersOpen: false }" x-init="$store.datasets.loadDatasets()">
+  <section class="ix-find">
+    <h1>Find risk data</h1>
+    <p>Hazard, exposure, vulnerability and loss datasets from around the world.</p>
+    <form class="ix-search" role="search" @submit.prevent>
+      <i class="fa fa-search" aria-hidden="true"></i>
+      <input
+        x-model="$store.datasets.query"
+        type="search"
+        placeholder="Search by keyword, place or hazard"
+        aria-label="Search datasets"
+        autocomplete="off"
+      />
+    </form>
+    <!-- The four components, the main filter -->
+    <div
+      class="ix-kinds"
+      role="group"
+      aria-label="Risk component"
+      :class="{ some: $store.datasets.filters.risk_data_type.length > 0 }"
+    >
+      <template x-for="item in $store.datasets.getFilterOptions('risk_data_type')" :key="item.slug">
+        <button
+          type="button"
+          :class="item.slug"
+          :aria-pressed="item.selected"
+          @click="$store.datasets.toggleFilter('risk_data_type', item.slug)"
+        >
+          <b x-text="item.count.toLocaleString('en')"></b>
+          <span x-text="item.title"></span>
+        </button>
+      </template>
     </div>
-  </div>
+  </section>
 
-  <div class="content-wrapper">
-    <div class="modern-content">
-      <div class="row">
-        <div class="col-xs-12 col-sm-4 col-md-4 col-lg-4">
-          <!-- Active Filters Summary -->
-          <div
-            x-cloak
-            x-show="$store.datasets.hasActiveFilters"
-            class="active-filters-summary"
-          >
-            <span
-              x-text="$store.datasets.activeFilterCount + ' filter(s) active'"
-            ></span>
-            <button @click="$store.datasets.clearFilters()" class="btn btn-xs btn-default">
-              Clear all
-            </button>
-          </div>
+  <div class="ix-layout">
+    <aside class="ix-filters" :class="{ open: filtersOpen }" aria-label="Filters">
+      <div class="ix-filters-head">
+        <h2>Filters</h2>
+        <button type="button" @click="filtersOpen = false">Show results</button>
+      </div>
+      {% include filter-group.html type="hazard_type" title="Hazard type" open=true note="Datasets without a hazard, such as most exposure data, are left out when a hazard type is selected." %}
+      {% include filter-group.html type="geo_scale" title="Geographical scale" open=true %}
+      {% include filter-group.html type="countries" title="Country" open=true search=true %}
+      {% include filter-group.html type="project" title="Project" search=true %}
+      {% include filter-group.html type="catalog" title="Catalog" %}
+      {% include filter-group.html type="license" title="License" %}
+    </aside>
 
-          <!-- Risk Component Filter -->
-          <div class="filter-card">
-            <h4>Risk Component</h4>
-            <div class="list-group">
-              <template
-                x-for="item in $store.datasets.getFilterOptionsRiskDataType()"
-                :key="item.slug"
-              >
-                <a
-                  href="#"
-                  class="list-group-item"
-                  :class="{ 'active': item.selected }"
-                  @click.prevent="$store.datasets.toggleFilter('risk_data_type', item.slug)"
-                >
-                  <span class="filter-icon" :class="item.slug"></span>
-                  <span
-                    class="list-group-item-truncate"
-                    x-text="item.title"
-                    style="
-                      overflow: hidden;
-                      text-overflow: ellipsis;
-                      white-space: nowrap;
-                    "
-                  ></span>
-                  <span class="badge" x-text="item.count"></span>
-                  <span x-show="item.selected" class="badge"
-                    ><i class="fa fa-times"></i
-                  ></span>
-                </a>
-              </template>
-            </div>
-          </div>
-          <!-- Hazard Type Filter -->
-          <div class="filter-card">
-            <h4>
-              Hazard Type
-              <button
-                class="button-reset"
-                data-toggle="tooltip"
-                title="Enabling a hazard type will filter out all exposure datasets, which have no hazard type."
-              >
-                <i
-                  class="fa fa-info-circle"
-                  style="font-size: 0.7em"
-                  aria-hidden="true"
-                ></i>
-              </button>
-            </h4>
-            <div class="list-group">
-              <template
-                x-for="item in $store.datasets.getFilterOptionsHazardType()"
-                :key="item.slug"
-              >
-                <a
-                  href="#"
-                  class="list-group-item"
-                  :class="{ 'active': item.selected }"
-                  @click.prevent="$store.datasets.toggleFilter('hazard_type', item.slug)"
-                >
-                  <span
-                    class="list-group-item-truncate"
-                    x-text="item.title"
-                    style="
-                      overflow: hidden;
-                      text-overflow: ellipsis;
-                      white-space: nowrap;
-                    "
-                  ></span>
-                  <span class="badge" x-text="item.count"></span>
-                  <span x-show="item.selected" class="badge"
-                    ><i class="fa fa-times"></i
-                  ></span>
-                </a>
-              </template>
-            </div>
-          </div>
-          <!-- Geographical Scale Filter -->
-          <div class="filter-card">
-            <h4>Geographical Scale</h4>
-            <div class="list-group">
-              <template
-                x-for="item in $store.datasets.getFilterOptionsGeoScale()"
-                :key="item.slug"
-              >
-                <a
-                  href="#"
-                  class="list-group-item"
-                  :class="{ 'active': item.selected }"
-                  @click.prevent="$store.datasets.toggleFilter('geo_scale', item.slug)"
-                >
-                  <span
-                    class="list-group-item-truncate"
-                    x-text="item.title"
-                    style="
-                      overflow: hidden;
-                      text-overflow: ellipsis;
-                      white-space: nowrap;
-                    "
-                  ></span>
-                  <span class="badge" x-text="item.count"></span>
-                  <span x-show="item.selected" class="badge"
-                    ><i class="fa fa-times"></i
-                  ></span>
-                </a>
-              </template>
-            </div>
-          </div>
-          <!-- Countries Filter -->
-          <div
-            class="filter-card"
-            x-data="{
-              countryQuery: '',
-              normalize(text) {
-                return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-              },
-              // Every typed word must appear in the name (ignoring accents and
-              // word order), or the whole input must be the ISO code.
-              get countryOptions() {
-                const options = this.$store.datasets.getFilterOptionsCountries();
-                const query = this.normalize(this.countryQuery).trim();
-                if (!query) return options;
-                const words = query.match(/[a-z0-9]+/g) ?? [];
-                return options.filter((item) => {
-                  const title = this.normalize(item.title);
-                  return (
-                    (words.length > 0 && words.every((word) => title.includes(word))) ||
-                    item.slug.toLowerCase() === query
-                  );
-                });
-              },
-              // Enter picks the country once the search is down to one match.
-              pickSingleMatch() {
-                const options = this.countryOptions;
-                if (!this.countryQuery.trim() || options.length !== 1) return;
-                if (!options[0].selected) {
-                  this.$store.datasets.toggleFilter('countries', options[0].slug);
-                }
-                this.countryQuery = '';
-              },
-            }"
-          >
-            <h4>Countries</h4>
-            <input
-              x-model="countryQuery"
-              @keydown.enter.prevent="pickSingleMatch()"
-              @keydown.escape.prevent="countryQuery = ''"
-              type="search"
-              class="form-control filter-search"
-              placeholder="Find a country..."
-              aria-label="Find a country"
-              autocomplete="off"
-            />
-            <p
-              x-cloak
-              x-show="countryQuery.trim() && countryOptions.length === 0"
-              class="filter-search-empty"
-              role="status"
-            >
-              No matching countries
-            </p>
-            <div class="list-group" x-show="countryOptions.length > 0 || !countryQuery.trim()">
-              <template
-                x-for="item in countryOptions"
-                :key="item.slug"
-              >
-                <a
-                  href="#"
-                  class="list-group-item"
-                  :class="{ 'active': item.selected }"
-                  @click.prevent="$store.datasets.toggleFilter('countries', item.slug)"
-                >
-                  <span
-                    x-show="item.emoji"
-                    class="country-flag"
-                    x-text="item.emoji"
-                  ></span>
-                  <span
-                    class="list-group-item-truncate"
-                    x-text="item.title"
-                    style="
-                      overflow: hidden;
-                      text-overflow: ellipsis;
-                      white-space: nowrap;
-                    "
-                  ></span>
-                  <span class="badge" x-text="item.count"></span>
-                  <span x-show="item.selected" class="badge"
-                    ><i class="fa fa-times"></i
-                  ></span>
-                </a>
-              </template>
-            </div>
-          </div>
-
-          <!-- Projects Filter -->
-          <div class="filter-card">
-            <h4>Projects</h4>
-            <div class="list-group">
-                <template
-                  x-for="item in $store.datasets.getFilterOptionsProject()"
-                  :key="item.slug"
-                >
-                  <a
-                    href="#"
-                    class="list-group-item"
-                    :class="{ 'active': item.selected }"
-                    @click.prevent="$store.datasets.toggleFilter('project', item.slug)"
-                  >
-                    <span
-                      class="list-group-item-truncate"
-                      x-text="item.title"
-                      style="
-                        overflow: hidden;
-                        text-overflow: ellipsis;
-                        white-space: nowrap;
-                      "
-                    ></span>
-                    <span class="badge" x-text="item.count"></span>
-                    <span x-show="item.selected" class="badge"
-                      ><i class="fa fa-times"></i
-                    ></span>
-                  </a>
-              </template>
-            </div>
-          </div>
-          <!-- Catalog Filter -->
-          <div class="filter-card">
-            <h4>Catalog</h4>
-            <div class="list-group">
-              <template
-                x-for="item in $store.datasets.getFilterOptionsCatalog()"
-                :key="item.slug"
-              >
-                <a
-                  href="#"
-                  class="list-group-item"
-                  :class="{ 'active': item.selected }"
-                  @click.prevent="$store.datasets.toggleFilter('catalog', item.slug)"
-                >
-                  <span
-                    class="list-group-item-truncate"
-                    x-text="item.title"
-                    style="
-                      overflow: hidden;
-                      text-overflow: ellipsis;
-                      white-space: nowrap;
-                    "
-                  ></span>
-                  <span class="badge" x-text="item.count"></span>
-                  <span x-show="item.selected" class="badge"
-                    ><i class="fa fa-times"></i
-                  ></span>
-                </a>
-              </template>
-            </div>
-          </div>
-
-          <!-- Licenses Filter -->
-          <div class="filter-card">
-            <h4>Licenses</h4>
-            <div class="list-group">
-              <template
-                x-for="item in $store.datasets.getFilterOptionsLicense()"
-                :key="item.slug"
-              >
-                <a
-                  href="#"
-                  class="list-group-item"
-                  :class="{ 'active': item.selected }"
-                  @click.prevent="$store.datasets.toggleFilter('license', item.slug)"
-                >
-                  <span
-                    class="list-group-item-truncate"
-                    x-text="item.title"
-                    style="
-                      overflow: hidden;
-                      text-overflow: ellipsis;
-                      white-space: nowrap;
-                    "
-                  ></span>
-                  <span class="badge" x-text="item.count"></span>
-                  <span x-show="item.selected" class="badge"
-                    ><i class="fa fa-times"></i
-                  ></span>
-                </a>
-              </template>
-            </div>
-          </div>
-        </div>
-
-        <div class="col-xs-12 col-sm-8 col-md-8 col-lg-8">
-          <!-- Results Section -->
-          <h3
-            x-cloak
-            x-show="$store.datasets.totalCount > 0"
-            style="margin-top: 0; margin-bottom: 24px"
-            x-text="`Showing ${$store.datasets.paginationStart}-${$store.datasets.paginationEnd} of ${$store.datasets.totalCount} dataset${$store.datasets.totalCount === 1 ? '' : 's'}`"
-          ></h3>
-          <!-- Not x-show, which shows an element later than it hides it: with answers
-            from the cache, a spinner would be left on the page. -->
-          <h3
-            x-cloak
-            :class="{ hidden: !$store.datasets.isLoaded || $store.datasets.isSearching || $store.datasets.isLookingForRelated || $store.datasets.totalCount > 0 }"
-            style="margin-top: 0"
-          >
-            No datasets found with these filters and/or query
-          </h3>
-          <div :class="{ hidden: !$store.datasets.isLoading }" class="datasets-loading">
-            <div
-              class="loading-spinner"
-              role="status"
-              aria-label="Loading datasets…"
-            ></div>
-            <p>Loading datasets…</p>
-          </div>
-          <div x-cloak :class="{ hidden: !$store.datasets.isSearching }" class="datasets-loading">
-            <div
-              class="loading-spinner"
-              role="status"
-              aria-label="Searching datasets…"
-            ></div>
-            <p>Searching datasets…</p></p>
-          </div>
-          <div x-cloak x-show="$store.datasets.loadError" class="datasets-error">
-            <p>Couldn't load the datasets. Please try again.</p>
-            <button @click="window.location.reload()" class="btn btn-default">
-              Try again
-            </button>
-          </div>
-
-          <div>
-            <template
-              x-for="dataset in $store.datasets.display"
-              :key="dataset.id"
-            >
-              <article class="dataset-card">
-                <!-- Category Badges - show all categories -->
-                <div
-                  x-show="dataset.risk_data_type"
-                  style="
-                    display: flex;
-                    gap: 8px;
-                    flex-wrap: wrap;
-                    margin-bottom: 16px;
-                  "
-                >
-                  <template x-if="Array.isArray(dataset.risk_data_type)">
-                    <div style="display: contents">
-                      <template
-                        x-for="cat in dataset.risk_data_type"
-                        :key="cat"
-                      >
-                        <div class="category-badge" :class="cat.toLowerCase()">
-                          <span class="badge-icon"></span>
-                          <span x-text="cat"></span>
-                        </div>
-                      </template>
-                    </div>
-                  </template>
-                  <template x-if="!Array.isArray(dataset.risk_data_type)">
-                    <div
-                      class="category-badge"
-                      :class="dataset.risk_data_type.toLowerCase()"
-                    >
-                      <span class="badge-icon"></span>
-                      <span x-text="dataset.risk_data_type"></span>
-                    </div>
-                  </template>
-                </div>
-
-                <h3>
-                  <a x-bind:href="'/datasets/' + dataset.slug + '/'" x-text="dataset.title"></a>
-                </h3>
-                <div
-                  x-data="{ open: false }"
-                  x-bind:class="'desc-truncate' + (open ? ' expanded' : '')"
-                >
-                  <p
-                    class="card-description desc-text"
-                    x-ref="description"
-                    x-text="dataset.description || ''"
-                  ></p>
-                  <button
-                    x-show="$refs.description.scrollHeight > $refs.description.clientHeight"
-                    class="desc-toggle"
-                    @click="open = ! open"
-                    x-text="open ? 'Show less' : 'Show more'"
-                  ></button>
-                </div>
-
-                <div class="card-footer">
-                  <div
-                    class="meta-item"
-                    x-show="dataset.creator && dataset.creator.name"
-                  >
-                    <i class="fa fa-user"></i>
-                    <strong
-                      x-text="dataset.creator?.name || 'Unknown'"
-                    ></strong>
-                  </div>
-                  <div class="meta-item" x-show="dataset.version">
-                    <i class="fa fa-code-fork"></i>
-                    <span x-text="`Version ${dataset.version}`"></span>
-                  </div>
-                  <div class="meta-item" x-show="dataset.countries">
-                    <i class="fa fa-map-marker"></i>
-                    <span
-                      x-text="Array.isArray(dataset.countries) ? dataset.countries.map(c => c.title).join(', ') : dataset.countries[0].title"
-                    ></span>
-                  </div>
-                  <div class="meta-item" x-show="dataset.license_title">
-                    <i class="fa fa-legal"></i>
-                    <a
-                      x-show="dataset.license_url"
-                      x-bind:href="dataset.license_url"
-                      x-text="dataset.license_title"
-                    ></a>
-                    <span
-                      x-show="!dataset.license_url"
-                      x-text="dataset.license_title"
-                    ></span>
-                  </div>
-                </div>
-              </article>
-            </template>
-          </div>
-
-          <div x-cloak :class="{ hidden: !$store.datasets.isLookingForRelated }" class="datasets-loading">
-            <div
-              class="loading-spinner"
-              role="status"
-              aria-label="Looking for related datasets…"
-            ></div>
-            <p>Looking for related datasets…</p>
-          </div>
-
-          <!-- Pagination Controls -->
-          <div
+    <main class="ix-results" id="results">
+      <div class="ix-bar">
+        <h2 aria-live="polite">
+          <span
+            x-text="$store.datasets.isLoaded ? `${$store.datasets.totalCount.toLocaleString('en')} dataset${$store.datasets.totalCount === 1 ? '' : 's'}` : 'Datasets'"
+          ></span>
+          <small
             x-cloak
             x-show="$store.datasets.totalPages > 1"
-            class="pagination-wrapper"
-          >
-            <button
-              @click="$store.datasets.goToPage($store.datasets.currentPage - 1); window.scrollTo(0, 0)"
-              :disabled="$store.datasets.currentPage === 1"
-              class="btn btn-default"
-              :class="{ 'disabled': $store.datasets.currentPage === 1 }"
-            >
-              <i class="fa fa-chevron-left"></i> Previous
-            </button>
-            <template
-              x-for="(page, index) in $store.datasets.paginationNumbers"
-              :key="index"
-            >
-              <div style="display: contents">
-                <span
-                  x-show="page === '...'"
-                  style="padding: 6px 8px"
-                  x-text="page"
-                ></span>
-                <button
-                  x-show="page !== '...'"
-                  @click="$store.datasets.goToPage(page); window.scrollTo(0, 0)"
-                  class="btn"
-                  :class="page === $store.datasets.currentPage ? 'btn-primary' : 'btn-default'"
-                  x-text="page"
-                ></button>
-              </div>
-            </template>
-            <button
-              @click="$store.datasets.goToPage($store.datasets.currentPage + 1); window.scrollTo(0, 0)"
-              :disabled="$store.datasets.currentPage === $store.datasets.totalPages"
-              class="btn btn-default"
-              :class="{ 'disabled': $store.datasets.currentPage === $store.datasets.totalPages }"
-            >
-              Next <i class="fa fa-chevron-right"></i>
-            </button>
-          </div>
-        </div>
+            x-text="`Showing ${$store.datasets.paginationStart.toLocaleString('en')}–${$store.datasets.paginationEnd.toLocaleString('en')}`"
+          ></small>
+        </h2>
+        <button type="button" class="ix-filters-button" @click="filtersOpen = true">
+          Filters
+          <span x-cloak x-show="$store.datasets.activeFilterCount" x-text="`(${$store.datasets.activeFilterCount})`"></span>
+        </button>
       </div>
-    </div>
+
+      <!-- Active search and filters, only when there are some -->
+      <div
+        class="ix-chips"
+        x-cloak
+        x-show="$store.datasets.query.trim() || $store.datasets.hasActiveFilters"
+      >
+        <button
+          type="button"
+          class="ix-chip"
+          x-show="$store.datasets.query.trim()"
+          @click="$store.datasets.query = ''"
+        >
+          <span>Search</span> <span x-text="$store.datasets.query.trim()"></span>
+        </button>
+        <template x-for="filter in $store.datasets.activeFilterList" :key="filter.type + filter.slug">
+          <button
+            type="button"
+            class="ix-chip"
+            :aria-label="`Remove ${filter.label.toLowerCase()} ${filter.title}`"
+            @click="$store.datasets.toggleFilter(filter.type, filter.slug)"
+          >
+            <span x-text="filter.label"></span> <span x-text="filter.title"></span>
+          </button>
+        </template>
+        <button
+          type="button"
+          class="ix-clear"
+          x-show="$store.datasets.activeFilterCount + ($store.datasets.query.trim() ? 1 : 0) > 1"
+          @click="$store.datasets.query = ''; $store.datasets.clearFilters()"
+        >
+          Clear all
+        </button>
+      </div>
+
+      <!-- Not x-show, which shows an element later than it hides it: with answers
+        from the cache, a spinner would be left on the page. -->
+      <p
+        x-cloak
+        :class="{ hidden: !$store.datasets.isLoaded || $store.datasets.isSearching || $store.datasets.isLookingForRelated || $store.datasets.totalCount > 0 }"
+        class="ix-empty"
+      >
+        No datasets match this search and these filters.
+      </p>
+      <div :class="{ hidden: !$store.datasets.isLoading }" class="datasets-loading">
+        <div class="loading-spinner" role="status" aria-label="Loading datasets…"></div>
+        <p>Loading datasets…</p>
+      </div>
+      <div x-cloak :class="{ hidden: !$store.datasets.isSearching }" class="datasets-loading">
+        <div class="loading-spinner" role="status" aria-label="Searching datasets…"></div>
+        <p>Searching datasets…</p>
+      </div>
+      <div x-cloak x-show="$store.datasets.loadError" class="datasets-error">
+        <p>Couldn't load the datasets. Please try again.</p>
+        <button @click="window.location.reload()" class="btn btn-default">Try again</button>
+      </div>
+
+      <ol class="ix-list">
+        <template x-for="dataset in $store.datasets.display" :key="dataset.id">
+          <li class="ix-row">
+            <p class="ix-kind">
+              <b x-text="$store.datasets.riskTitles(dataset)"></b><span
+                x-show="dataset.hazard_types?.length"
+                x-text="' · ' + (dataset.hazard_types ?? []).map((slug) => $store.datasets.hazardTitle(slug)).join(', ')"
+              ></span>
+            </p>
+            <h3>
+              <span class="ix-squares" aria-hidden="true">
+                <template x-for="type in $store.datasets.riskTypes(dataset)" :key="type">
+                  <i :class="type"></i>
+                </template>
+              </span>
+              <a :href="'{{ site.baseurl }}/datasets/' + dataset.slug + '/'" x-text="dataset.title"></a>
+            </h3>
+            <ul class="ix-meta">
+              <li class="ix-who" x-show="dataset.publisher || dataset.creator?.name">
+                <i class="fa fa-university" aria-hidden="true"></i>
+                <span x-text="dataset.publisher || dataset.creator?.name"></span>
+              </li>
+              <li x-show="$store.datasets.placeOf(dataset)">
+                <i class="fa fa-map-marker" aria-hidden="true"></i>
+                <span x-text="$store.datasets.placeOf(dataset)"></span>
+              </li>
+              <li x-show="dataset.years">
+                <i class="fa fa-calendar-o" aria-hidden="true"></i>
+                <span x-text="dataset.years"></span>
+              </li>
+              <template x-if="$store.datasets.licenseOf(dataset)">
+                <li>
+                  <i class="fa fa-balance-scale" aria-hidden="true"></i>
+                  <a
+                    x-show="$store.datasets.licenseOf(dataset).url"
+                    :href="$store.datasets.licenseOf(dataset).url"
+                    x-text="$store.datasets.licenseOf(dataset).title"
+                  ></a>
+                  <span
+                    x-show="!$store.datasets.licenseOf(dataset).url"
+                    x-text="$store.datasets.licenseOf(dataset).title"
+                  ></span>
+                </li>
+              </template>
+              <li x-show="dataset.files">
+                <i class="fa fa-file-o" aria-hidden="true"></i>
+                <span x-text="$store.datasets.filesOf(dataset)"></span>
+              </li>
+            </ul>
+            <p class="ix-desc" x-text="dataset.description || ''"></p>
+          </li>
+        </template>
+      </ol>
+
+      <div x-cloak :class="{ hidden: !$store.datasets.isLookingForRelated }" class="datasets-loading">
+        <div class="loading-spinner" role="status" aria-label="Looking for related datasets…"></div>
+        <p>Looking for related datasets…</p>
+      </div>
+
+      <nav x-cloak x-show="$store.datasets.totalPages > 1" class="ix-pager" aria-label="Pages">
+        <button
+          type="button"
+          @click="$store.datasets.goToPage($store.datasets.currentPage - 1); document.getElementById('results').scrollIntoView()"
+          :disabled="$store.datasets.currentPage === 1"
+          aria-label="Previous page"
+        >
+          <i class="fa fa-chevron-left" aria-hidden="true"></i>
+        </button>
+        <template x-for="(page, index) in $store.datasets.paginationNumbers" :key="index">
+          <span class="ix-pages">
+            <span x-show="page === '...'" class="ix-gap">…</span>
+            <button
+              type="button"
+              x-show="page !== '...'"
+              @click="$store.datasets.goToPage(page); document.getElementById('results').scrollIntoView()"
+              :aria-current="page === $store.datasets.currentPage ? 'page' : null"
+              x-text="typeof page === 'number' ? page.toLocaleString('en') : page"
+            ></button>
+          </span>
+        </template>
+        <button
+          type="button"
+          @click="$store.datasets.goToPage($store.datasets.currentPage + 1); document.getElementById('results').scrollIntoView()"
+          :disabled="$store.datasets.currentPage === $store.datasets.totalPages"
+          aria-label="Next page"
+        >
+          <i class="fa fa-chevron-right" aria-hidden="true"></i>
+        </button>
+      </nav>
+    </main>
   </div>
 </div>

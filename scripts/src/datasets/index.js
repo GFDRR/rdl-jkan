@@ -5,6 +5,7 @@ import {
   queryApi,
   searchPayload,
 } from "../shared/api.js";
+import cards from "./cards.js";
 import filtering from "./filtering.js";
 import pagination from "./pagination.js";
 import search from "./search.js";
@@ -34,6 +35,10 @@ Object.defineProperties(
 Object.defineProperties(
   datasetsStore,
   Object.getOwnPropertyDescriptors(search),
+);
+Object.defineProperties(
+  datasetsStore,
+  Object.getOwnPropertyDescriptors(cards),
 );
 Object.defineProperties(
   datasetsStore,

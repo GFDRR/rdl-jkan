@@ -49,7 +49,7 @@ const IS_CUSTOM_LICENSE =
   "(licenses.slug = 'custom' OR licenses.title LIKE 'http://%' OR licenses.title LIKE 'https://%')";
 
 const DATASET_SELECT = `
-  SELECT datasets.id, datasets.slug, dataset_details.frontmatter,
+  SELECT datasets.id, datasets.slug, datasets.hazard_type, dataset_details.frontmatter,
     c.title AS catalog_title,
     l.title AS license_title, l.slug AS license_slug, l.url AS license_url
   FROM datasets
@@ -305,16 +305,29 @@ function readFrontmatter(row) {
   return JSON.parse(inflateSync(row.frontmatter).toString("utf8"));
 }
 
+// The years a dataset covers, e.g. "2013" or "2015–2100".
+function yearsOf(temporal) {
+  const years = [temporal?.start, temporal?.end]
+    .filter(Boolean)
+    .map((date) => String(date).slice(0, 4));
+  if (!years.length) return temporal?.central_year ? String(temporal.central_year) : null;
+  return years[0] === years.at(-1) ? years[0] : `${years[0]}–${years.at(-1)}`;
+}
+
 // What a dataset's card in the list shows.
-function cardRow({ frontmatter: _, ...row }, frontmatter) {
+function cardRow({ frontmatter: _, hazard_type: hazardTypes, ...row }, frontmatter) {
   return {
     ...row,
     title: frontmatter.title,
     description: frontmatter.description,
     risk_data_type: frontmatter.risk_data_type,
+    hazard_types: JSON.parse(hazardTypes || "[]"),
     creator: frontmatter.creator,
+    publisher: frontmatter.publisher?.name ?? null,
     version: frontmatter.version,
     countries: frontmatter.spatial?.countries,
+    years: yearsOf(frontmatter.temporal),
+    files: frontmatter.resources?.length ?? 0,
   };
 }
 
