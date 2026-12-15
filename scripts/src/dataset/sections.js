@@ -577,6 +577,142 @@ export function aboutRows(dataset) {
   ].filter(({ values }) => values.length);
 }
 
+// --- Summaries
+
+// Sections with at least this many entries open as a summary, which the reader
+// can expand: the full lists of some datasets run to hundreds of entries. The
+// files are always listed: they are what most readers come for.
+export const SUMMARY_FROM = 9;
+// Entries named in a summary.
+const NAMED = 5;
+
+// "Flood, Drought and 3 more".
+export function few(values, count = NAMED) {
+  const unique = [...new Set(values.filter(Boolean))];
+  if (unique.length <= count) return unique.join(", ");
+  return `${unique.slice(0, count).join(", ")} and ${unique.length - count} more`;
+}
+
+const row = (label, value, href = null) => ({ label, value, href });
+const joined = (...parts) => parts.filter(Boolean).join(" · ");
+
+// The rows of a summary, with how many more there are, e.g. "and 3 more".
+function listed(rows, noun) {
+  const shown = rows.slice(0, NAMED);
+  const rest = rows.length - shown.length;
+  const [one, many] = noun;
+  const more = `and ${rest.toLocaleString("en")} more ${rest === 1 ? one : many}`;
+  return { rows: shown, more: rest > 0 ? more : "" };
+}
+
+function returnPeriods(events) {
+  const years = events.map(returnPeriod).filter((value) => value != null);
+  if (!years.length) return "";
+  const low = Math.min(...years);
+  const high = Math.max(...years);
+  return low === high
+    ? `return period ${plural(low, "year")}`
+    : `return periods ${low.toLocaleString("en")} to ${plural(high, "year")}`;
+}
+
+function hazardDigest(dataset, sets) {
+  return listed(
+    (dataset.hazard?.event_sets ?? []).map((set, key) => {
+      const events = set.events ?? [];
+      return row(
+        sets[key].title,
+        joined(
+          [label(set.analysis_type), label(set.calculation_method).toLowerCase()]
+            .filter(Boolean)
+            .join(", "),
+          returnPeriods(events) || set.occurrence_range,
+          events.length ? plural(events.length, "event") : "",
+        ),
+      );
+    }),
+    ["event set", "event sets"],
+  );
+}
+
+function exposureDigest(dataset, assets) {
+  return listed(
+    (dataset.exposure ?? []).map((exposure, key) => {
+      const metrics = exposure.metrics ?? [];
+      return row(
+        assets[key].title,
+        joined(
+          assets[key].category,
+          metrics.length
+            ? `${plural(metrics.length, "metric")}: ${few(
+                metrics.map((metric) => nameFromId(metric.id) || label(metric.dimension)),
+                4,
+              )}`
+            : "",
+        ),
+      );
+    }),
+    ["asset type", "asset types"],
+  );
+}
+
+function vulnerabilityDigest(dataset, vulnerability) {
+  const indices = dataset.vulnerability?.socio_economic ?? [];
+  const rows = vulnerability.functions.map((fn) =>
+    row(fn.title, joined(fn.category, fn.hazard, fn.type && !fn.title.toLowerCase().includes(fn.type) ? fn.type : "")),
+  );
+  const digest = listed(rows, ["function", "functions"]);
+  if (indices.length) {
+    digest.rows.push(
+      row(
+        plural(indices.length, "socio-economic index", "socio-economic indices"),
+        few(indices.map((index) => index.indicator_name), 4),
+      ),
+    );
+  }
+  return digest;
+}
+
+function lossDigest(dataset) {
+  const losses = dataset.loss?.losses ?? [];
+  const count = (values) => new Set(values.filter(Boolean)).size;
+  // The most frequent first.
+  const byCount = (values) => {
+    const counts = new Map();
+    for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1]).map(([value]) => value);
+  };
+  const hazards = byCount(losses.map(hazardOf));
+  const assets = byCount(losses.map(assetOf));
+  const measures = byCount(losses.map(measureOf));
+  return {
+    rows: [
+      row(plural(count(hazards), "hazard"), few(hazards)),
+      row(plural(count(assets), "asset"), few(assets)),
+      row(plural(count(measures), "measure"), few(measures)),
+    ].filter(({ value }) => value),
+    more: "",
+  };
+}
+
+function sourceDigest(dataset, sources) {
+  const lineage = dataset.frontmatter?.lineage?.sources ?? [];
+  const digest = listed(
+    lineage.map((source) =>
+      row(label(source.type) || "Source", source.name || source.id, webUrl(source.url)),
+    ),
+    ["source", "sources"],
+  );
+  if (sources.references.length) {
+    digest.rows.push(
+      row(
+        plural(sources.references.length, "reference"),
+        few(sources.references.map(({ name }) => name), 2),
+      ),
+    );
+  }
+  return digest;
+}
+
 // --- The whole page
 
 export function keyFacts(dataset) {
@@ -629,6 +765,24 @@ export function buildPage(dataset) {
     ],
     about: [],
   };
+  const digests = {
+    hazard: () => hazardDigest(dataset, hazard),
+    exposure: () => exposureDigest(dataset, exposure),
+    vulnerability: () => vulnerabilityDigest(dataset, vulnerability),
+    loss: () => lossDigest(dataset),
+    sources: () => sourceDigest(dataset, sources),
+  };
+  // How many entries the full section lists.
+  const sizes = {
+    // The page shows one event set at a time.
+    hazard: Math.max(0, ...hazard.map((set) => set.count + (set.hazards?.total ?? 0))),
+    exposure: sum(exposure),
+    vulnerability:
+      vulnerability.functions.length + (vulnerability.indices?.total ?? 0),
+    loss: loss?.table.total ?? 0,
+    files: files.total,
+    sources: (sources.sources?.total ?? 0) + sources.references.length,
+  };
   const counts = {
     hazard: hazard.length,
     exposure: exposure.length,
@@ -648,6 +802,7 @@ export function buildPage(dataset) {
       .filter(([number]) => number)
       .map((content) => plural(...content))
       .join(", "),
+    digest: digests[id] && sizes[id] >= SUMMARY_FROM ? digests[id]() : null,
   });
 
   return {

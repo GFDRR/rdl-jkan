@@ -11,7 +11,7 @@ import {
   unitLabel,
   webUrl,
 } from "../src/dataset/labels.js";
-import { buildPage } from "../src/dataset/sections.js";
+import { buildPage, few, SUMMARY_FROM } from "../src/dataset/sections.js";
 import { buildTable, filterEntries } from "../src/dataset/table.js";
 
 const BARE = {
@@ -288,4 +288,32 @@ test("files which share their descriptions are grouped by them", () => {
     ["x", ""],
   );
   assert.equal(entries[0].cells.file.href, "https://example.org/file");
+});
+
+test("summaries name a few values and count the rest", () => {
+  assert.equal(few(["a", "b", "a", ""]), "a, b");
+  assert.equal(few(["a", "b", "c", "d"], 2), "a, b and 2 more");
+});
+
+test("long sections open as a summary, short ones and the files in full", () => {
+  const losses = (count) =>
+    Array.from({ length: count }, (_, i) => ({
+      id: `loss_${i}`,
+      hazard: { type: i % 2 ? "flood" : "earthquake" },
+      asset_category: i % 3 ? "buildings" : "population",
+      impact_and_losses: { impact: { metric: "damage", measurement: { quantity_kind: "count" } } },
+    }));
+  const files = Array.from({ length: 40 }, (_, i) => ({ id: `f${i}`, title: `File ${i}` }));
+  const section = (dataset, id) => buildPage(dataset).sections.find((s) => s.id === id);
+
+  const long = { ...BARE, loss: { losses: losses(SUMMARY_FROM) }, resources: files };
+  const digest = section(long, "loss").digest;
+  assert.deepEqual(
+    digest.rows.map(({ label }) => label),
+    ["2 hazards", "2 assets", "1 measure"],
+  );
+  assert.equal(section(long, "files").digest, null);
+
+  const short = { ...BARE, loss: { losses: losses(SUMMARY_FROM - 1) } };
+  assert.equal(section(short, "loss").digest, null);
 });

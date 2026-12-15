@@ -9,6 +9,17 @@ const RELATION_LABELS = {
   similar: "Similar dataset",
 };
 
+// Whether long sections open in full, for the next pages too.
+const FULL_KEY = "rdl-dataset-details";
+
+function storedFull() {
+  try {
+    return window.localStorage.getItem(FULL_KEY) === "full";
+  } catch {
+    return false;
+  }
+}
+
 // The main facts come first: only this many countries are listed at once.
 const COUNTRIES_SHOWN = 6;
 
@@ -21,6 +32,8 @@ const datasetStore = {
   isLoaded: false,
   loadError: false,
   allCountries: false,
+  // Long sections open as a summary, unless the reader asked for the details.
+  full: typeof window === "undefined" ? false : storedFull(),
 };
 
 // defineProperties to preserve getters, keeping `this` bound to the store
@@ -80,6 +93,34 @@ Object.defineProperties(
     get moreCountries() {
       if (this.allCountries) return 0;
       return Math.max(0, (this.page?.countries.length ?? 0) - COUNTRIES_SHOWN);
+    },
+
+    // Whether a section shows all its details or its summary.
+    isFull(section) {
+      return !section.digest || this.full;
+    },
+
+    get hasSummaries() {
+      return this.sections.some((section) => section.digest);
+    },
+
+    // From the button of a section: the section stays where it is on the screen
+    // while the sections above it change size.
+    setFullFrom(full, section) {
+      const top = section.getBoundingClientRect().top;
+      this.setFull(full);
+      window.Alpine.nextTick(() => {
+        window.scrollBy(0, section.getBoundingClientRect().top - top);
+      });
+    },
+
+    setFull(full) {
+      this.full = full;
+      try {
+        window.localStorage.setItem(FULL_KEY, full ? "full" : "summary");
+      } catch {
+        // The choice is then only kept on this page.
+      }
     },
 
     relationLabel(relation) {

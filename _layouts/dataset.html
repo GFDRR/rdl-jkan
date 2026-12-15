@@ -133,6 +133,18 @@ layout: default
             </a>
           </template>
         </div>
+        <div class="ds-detail-switch" role="group" aria-label="Detail" x-show="$store.dataset.hasSummaries">
+          <button
+            type="button"
+            :aria-pressed="!$store.dataset.full"
+            @click="$store.dataset.setFull(false)"
+          >Summary</button>
+          <button
+            type="button"
+            :aria-pressed="$store.dataset.full"
+            @click="$store.dataset.setFull(true)"
+          >All details</button>
+        </div>
       </nav>
 
       <main class="ds-sections">
@@ -141,7 +153,41 @@ layout: default
             <div class="ds-section-head">
               <h2 x-text="section.title"></h2>
               <p x-text="section.summary"></p>
+              <button
+                type="button"
+                class="ds-less"
+                x-show="section.digest && $store.dataset.full"
+                @click="$store.dataset.setFullFrom(false, $el.closest('.ds-section'))"
+              >Show summary</button>
             </div>
+
+            <template x-if="!$store.dataset.isFull(section)">
+              <div class="ds-digest">
+                <dl>
+                  <template x-for="(row, index) in section.digest.rows" :key="index">
+                    <div>
+                      <dt x-text="row.label"></dt>
+                      <dd>
+                        <template x-if="row.href">
+                          <a :href="row.href" x-text="row.value"></a>
+                        </template>
+                        <span x-show="!row.href" x-text="row.value"></span>
+                      </dd>
+                    </div>
+                  </template>
+                </dl>
+                <p class="ds-muted" x-show="section.digest.more" x-text="section.digest.more"></p>
+                <button
+                  type="button"
+                  class="ds-btn"
+                  @click="$store.dataset.setFullFrom(true, $el.closest('.ds-section'))"
+                  x-text="'Show all details' + (section.summary ? ' (' + section.summary + ')' : '')"
+                ></button>
+              </div>
+            </template>
+            <!-- All the details of the section. -->
+            <template x-if="$store.dataset.isFull(section)">
+            <div>
 
             <p
               class="ds-empty"
@@ -378,6 +424,8 @@ layout: default
                   </li>
                 </template>
               </ul>
+            </template>
+            </div>
             </template>
           </section>
         </template>
